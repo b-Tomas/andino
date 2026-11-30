@@ -24,6 +24,8 @@ RUN apt-get update && apt-get install --no-install-recommends -y $(sed "s/\${ROS
 RUN rm ros_requirements.txt
 
 # Create a user with passwordless sudo
+# Noble-based images (jazzy) ship an 'ubuntu' user with UID 1000, which clashes with most host UIDs.
+RUN userdel -r ubuntu 2>/dev/null || true
 RUN adduser --uid $USERID --gecos "ekumen developer" --disabled-password $USER
 RUN adduser $USER sudo
 RUN echo '%sudo ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers
