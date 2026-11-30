@@ -106,9 +106,10 @@ if sudo -g docker docker container ls -a | grep "${CONTAINER_NAME}$" -c &> /dev/
    exit 1
 fi
 
-xhost +
+xhost +SI:localuser:$(whoami)
 sudo docker run --privileged --net=host --ipc=host --pid=host -it $NVIDIA_FLAGS \
        -e DISPLAY=$DISPLAY \
+       -e ROS_DOMAIN_ID \
        -e SSH_AUTH_SOCK=$SSH_AUTH_SOCK_USER \
        -v $(dirname $SSH_AUTH_SOCK_USER):$(dirname $SSH_AUTH_SOCK_USER) \
        -v /tmp/.X11-unix:/tmp/.X11-unix \
@@ -117,7 +118,7 @@ sudo docker run --privileged --net=host --ipc=host --pid=host -it $NVIDIA_FLAGS 
        -v ${REPOSITORY_FOLDER_PATH}/.install:$WORKSPACE_ROOT_CONTAINER/install:rw \
        -v $SSH_PATH:$SSH_PATH \
        --name $CONTAINER_NAME $IMAGE_NAME
-xhost -
+xhost -SI:localuser:$(whoami)
 
 # Trap workspace exits and give the user the choice to save changes.
 function onexit() {
