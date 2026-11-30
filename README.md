@@ -179,6 +179,7 @@ Changes to the ROS packages:
 - `andino_control/config/andino_controllers.yaml`: `wheel_separation: 0.13`, `wheel_radius: 0.03365` (measured).
 - `andino_bringup/launch/camera.launch.py`: `camera_ros` instead of `v4l2_camera`.
 - `andino_bringup/package.xml`: `camera_ros` replaces `v4l2_camera`.
+- `andino_bringup/config/joystick.yaml`: linear scale 0.2 m/s, turbo 0.4 m/s (was 0.5 and 1.0). The 1:90 motors top out around 10-15 rad/s, 0.35-0.5 m/s at the wheel. Angular scales are unchanged since 2 rad/s is within range.
 
 Bringup, on the robot:
 
