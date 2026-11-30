@@ -12,9 +12,9 @@ Hardware changes, originally described in [andino_hardware/README.md](andino_har
 |      7      | 2 x DG01D-E motor with encoder (1:48) |      2 x motor with hall encoder, 12 PPR, 1:90 gearbox       |                                          [Amazon](https://www.amazon.com/dp/B0GHYFZ2SQ)                                          |                                           4320 ticks per wheel rev instead of 585. See [Motors](#motors)                                           |
 |      9      |             Arduino Nano              |               Arduino Nano v3 (new bootloader)               |                                     [Amazon 3x bundle](https://www.amazon.com/dp/B07G99NNXL)                                     |                                                 Uploads at 115200 baud. See [Firmware](#firmware)                                                  |
 |     13      |    Raspi Camera Module V2 (IMX219)    |                     Arducam 8.3MP IMX415                     |                                          [Amazon](https://www.amazon.com/dp/B0FG73N2BK)                                          | [Arducam docs](https://docs.arducam.com/Raspberry-Pi-Camera/Native-camera/8.3MP-IMX415/). Needs manual setup, see [Camera](#camera-arducam-imx415) |
-|     14      |             Battery case              |                     4-cell battery case                      |                                     [Amazon 4x bundle](https://www.amazon.com/dp/B07TWD3GRJ)                                     |                                                          East to cut one of the bays out.                                                          |
+|     14      |             Battery case              |                     4-cell battery case                      |                                     [Amazon 4x bundle](https://www.amazon.com/dp/B07TWD3GRJ)                                     |                                                          Easy to cut one of the bays out.                                                          |
 |     15      |               Batteries               | Batteries salvaged from old laptop computers. No protection. |                                                                -                                                                 |                                                            Needs a BMS to work safely.                                                             |
-|      -      |                   -                   |                          BMS board                           | [Mercadolibre (AR)](https://www.mercadolibre.com.ar/modulo-proteccion-carga-bateria-litio-3s-40a-12v-18650-bms/up/MLAU184006431) |                                                            Still don't know if it works                                                            |
+|      -      |                   -                   | 3S 40A 12V BMS18650 "anti interferencia" BMS board | [Mercadolibre (AR)](https://www.mercadolibre.com.ar/modulo-proteccion-carga-bateria-litio-3s-40a-12v-18650-bms/up/MLAU184006431) |                                                            Still don't know if it works                                                            |
 |     17      |            DC-DC converter            |              DC-DC converter with USB-C output               |                                          [Amazon](https://www.amazon.com/dp/B0BCP86XPY)                                          |                                                    Bigger. Needed to cut a hole in the chassis.                                                    |
 |     19      |             Caster wheel              |                      1-in caster wheels                      |                                      [Amazon 8x pack](https://www.amazon.com/dp/B09CTSLPCL)                                      |                                               Didn't notice I bought bigger wheels. Need replacing.                                                |
 
@@ -202,15 +202,18 @@ Teleop: `ros2 launch andino_bringup teleop_joystick.launch.py`, then hold LB or 
 
 ## Known issues
 
-- The battery pack hasn't worked yet, working off of a lab power supply.
-- The Pi rebooted when the motors started. There was no under-voltage in the kernel log, so it might be a sudden drop. The Pi was already running a but low on voltage (4.89V, `vcgencmd pmic_read_adc EXT5V_V`). For now, the Pi runs from a USB power supply and the motors from a lab power supply.
+- Turning the switch on with the DC-DC converter already plugged in sometimes trips the BMS short-circuit protection on the converter's inrush current. The pack output then reads ~2V, and stays off until the load is unplugged. Workaround: turn the switch on first, then plug in the XT60. The connector's contact resistance as it mates seems to precharge the converter's input capacitors. Planned fix: a precharge resistor with a button across the main switch. Hold the button to charge the converter's input capacitors through the resistor, then close the switch.
+- The Pi runs from the battery through the DC-DC converter at ~4.9V (`vcgencmd pmic_read_adc EXT5V_V`). Driving with turbo teleop didn't move it more than the idle noise (±30 mV) and `vcgencmd get_throttled` stayed `0x0`. The earlier reboot when the motors started happened with the Pi on a USB supply and the motors on a lab supply, and hasn't happened on the battery.
+- There's no battery voltage monitoring. Don't run the cells below ~3.0-3.2V (9-9.6V pack). The BMS only cuts off at 2.5V per cell.
 - The IMU is read by the firmware and by `andino_base::SerialMcu`, but the hardware interface doesn't export it. So there's no `/imu` topic and no sensor fusion. Localization is wheel odometry plus the lidar.
 
 ## TODO
 
 - [ ] Calibrate the PID on the ground, with the robot's weight on the wheels.
 - [ ] Ingest the PID values via serial and configure them on the ROS side.
-- [ ] Fix the power path so the Pi can run from the battery.
+- [x] Fix the power path so the Pi can run from the battery.
+- [ ] Add a precharge resistor and button across the main switch.
+- [ ] Monitor the battery voltage, e.g. a divider into the Nano's A6.
 - [ ] Expose the IMU through ros2_control.
 - [ ] Calibrate the camera.
 
