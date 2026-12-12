@@ -269,7 +269,7 @@ void App::cmd_read_encoders_and_imu_cb(void* context, int, char**) {
   app->serial_stream_.print(" ");
   app->serial_stream_.print(linear_acceleration.y);
   app->serial_stream_.print(" ");
-  app->serial_stream_.print(linear_acceleration.z);
+  app->serial_stream_.println(linear_acceleration.z);
 }
 
 void App::adjust_motors_speed() {

@@ -47,6 +47,10 @@ Deadband is about 35-60 PWM.
 
 The default gains in `andino_firmware/include/andino/app/constants.h` are now kp 20, kd 18, ki 0, ko 100. The originals were 30/10/0/10.
 
+### IMU
+
+The BNO055 is on the Arduino's I2C bus (A4/A5). The firmware exposes `h` (is the IMU connected) and `i` (encoders + orientation quaternion + angular velocity + linear acceleration). The `i` reply originally had no trailing newline, so the host blocked until the serial timeout on every read; it now ends with `\n`.
+
 ## Software
 
 I decided to run the Andino stack on Ubuntu 24.04 (ROS 2 Jazzy) on the Raspberry Pi 5 that I got. This meant:
