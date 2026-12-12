@@ -201,6 +201,15 @@ ros2 topic echo /odom --once
 
 Teleop: `ros2 launch andino_bringup teleop_joystick.launch.py`, then hold LB or RB and move the sticks.
 
+### IMU serial link
+
+The IMU is polled over the same request/reply link as the encoders (`i` command), and `SerialMcu::send_message` blocks until the reply arrives. The full IMU reply is ~80 ASCII bytes, so at 50 Hz it would take most of the 57600 baud link and block the control loop. Planned improvements, in order (not needed for the first `/imu` wiring):
+
+1. Raise the baud rate to 115200 (firmware `kBaudrate`, `hardware.yaml`, and the hardcoded 57600 in `serial_mcu.cpp`).
+2. Decimate the IMU reads: encoders every cycle, IMU every N cycles.
+3. Binary frames instead of ASCII (~30 bytes instead of ~80).
+4. Streaming mode: the Arduino pushes frames at a fixed rate and the Pi reads them asynchronously.
+
 ## Known issues
 
 - Turning the switch on with the DC-DC converter already plugged in sometimes trips the BMS short-circuit protection on the converter's inrush current. The pack output then reads ~2V, and stays off until the load is unplugged. Workaround: turn the switch on first, then plug in the XT60. The connector's contact resistance as it mates seems to precharge the converter's input capacitors. Planned fix: a precharge resistor with a button across the main switch. Hold the button to charge the converter's input capacitors through the resistor, then close the switch. The button mount is already in the custom chassis.
