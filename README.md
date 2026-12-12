@@ -21,7 +21,7 @@ Hardware changes, originally described in [andino_hardware/README.md](andino_har
 
 3D model changes:
 
-- `andino_hardware/printing_model/chassis/battery_chassis_custom.{FCStd,3mf}` replaces `battery_chassis.stl`. I redesigned it for my battery holder, BMS board and DC-DC converter.
+- `andino_hardware/printing_model/chassis/battery_chassis_custom.{FCStd,3mf}` replaces `battery_chassis.stl`. I redesigned it for my battery holder, BMS board and DC-DC converter. It also has a mount for the precharge button (see [Known issues](#known-issues)).
 
 ## Firmware
 
@@ -203,7 +203,7 @@ Teleop: `ros2 launch andino_bringup teleop_joystick.launch.py`, then hold LB or 
 
 ## Known issues
 
-- Turning the switch on with the DC-DC converter already plugged in sometimes trips the BMS short-circuit protection on the converter's inrush current. The pack output then reads ~2V, and stays off until the load is unplugged. Workaround: turn the switch on first, then plug in the XT60. The connector's contact resistance as it mates seems to precharge the converter's input capacitors. Planned fix: a precharge resistor with a button across the main switch. Hold the button to charge the converter's input capacitors through the resistor, then close the switch.
+- Turning the switch on with the DC-DC converter already plugged in sometimes trips the BMS short-circuit protection on the converter's inrush current. The pack output then reads ~2V, and stays off until the load is unplugged. Workaround: turn the switch on first, then plug in the XT60. The connector's contact resistance as it mates seems to precharge the converter's input capacitors. Planned fix: a precharge resistor with a button across the main switch. Hold the button to charge the converter's input capacitors through the resistor, then close the switch. The button mount is already in the custom chassis.
 - The Pi runs from the battery through the DC-DC converter at ~4.9V (`vcgencmd pmic_read_adc EXT5V_V`). Driving with turbo teleop didn't move it more than the idle noise (±30 mV) and `vcgencmd get_throttled` stayed `0x0`. The earlier reboot when the motors started happened with the Pi on a USB supply and the motors on a lab supply, and hasn't happened on the battery.
 - There's no battery voltage monitoring. Don't run the cells below ~3.0-3.2V (9-9.6V pack). The BMS only cuts off at 2.5V per cell.
 - The IMU is read by the firmware and by `andino_base::SerialMcu`, but the hardware interface doesn't export it. So there's no `/imu` topic and no sensor fusion. Localization is wheel odometry plus the lidar.
@@ -213,7 +213,7 @@ Teleop: `ros2 launch andino_bringup teleop_joystick.launch.py`, then hold LB or 
 - [ ] Calibrate the PID on the ground, with the robot's weight on the wheels.
 - [ ] Ingest the PID values via serial and configure them on the ROS side.
 - [x] Fix the power path so the Pi can run from the battery.
-- [ ] Add a precharge resistor and button across the main switch.
+- [ ] Wire the precharge resistor and button across the main switch (the button mount is already in the chassis).
 - [ ] Monitor the battery voltage, e.g. a divider into the Nano's A6.
 - [ ] Expose the IMU through ros2_control.
 - [ ] Calibrate the camera.
