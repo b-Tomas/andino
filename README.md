@@ -184,6 +184,8 @@ Changes to the ROS packages:
 - `andino_bringup/launch/camera.launch.py`: `camera_ros` instead of `v4l2_camera`.
 - `andino_bringup/package.xml`: `camera_ros` replaces `v4l2_camera`.
 - `andino_bringup/config/joystick.yaml`: linear scale 0.2 m/s, turbo 0.4 m/s (was 0.5 and 1.0). The 1:90 motors top out around 10-15 rad/s, 0.35-0.5 m/s at the wheel. Angular scales are unchanged since 2 rad/s is within range.
+- `andino_description/urdf`: added the `imu_link` frame and the `imu_sensor` state interfaces to the ros2_control block.
+- `andino_control/config/andino_controllers.yaml`: added `imu_sensor_broadcaster` (`ros-jazzy-imu-sensor-broadcaster`), which publishes the IMU on `/imu` (the launch file remaps its `~/imu` topic). The IMU is read every 5 control cycles (`imu_read_divisor` in `hardware.yaml`), and `update_rate` is 30 Hz: at 50 Hz the ~16 ms IMU read plus the ~5 ms motor command round trip overrun the 20 ms period.
 
 Bringup, on the robot:
 
@@ -219,7 +221,7 @@ The IMU is polled over the same request/reply link as the encoders (`i` command)
 - Turning the switch on with the DC-DC converter already plugged in sometimes trips the BMS short-circuit protection on the converter's inrush current. The pack output then reads ~2V, and stays off until the load is unplugged. Workaround: turn the switch on first, then plug in the XT60. The connector's contact resistance as it mates seems to precharge the converter's input capacitors. Planned fix: a precharge resistor with a button across the main switch. Hold the button to charge the converter's input capacitors through the resistor, then close the switch. The button mount is already in the custom chassis.
 - The Pi runs from the battery through the DC-DC converter at ~4.9V (`vcgencmd pmic_read_adc EXT5V_V`). Driving with turbo teleop didn't move it more than the idle noise (±30 mV) and `vcgencmd get_throttled` stayed `0x0`. The earlier reboot when the motors started happened with the Pi on a USB supply and the motors on a lab supply, and hasn't happened on the battery.
 - There's no battery voltage monitoring. Don't run the cells below ~3.0-3.2V (9-9.6V pack). The BMS only cuts off at 2.5V per cell.
-- The IMU is read by the firmware and by `andino_base::SerialMcu`, but the hardware interface doesn't export it. So there's no `/imu` topic and no sensor fusion. Localization is wheel odometry plus the lidar.
+- The IMU is exposed through ros2_control (`imu_sensor`) and published on `/imu` by `imu_sensor_broadcaster`, but there is no sensor fusion yet. Localization is wheel odometry plus the lidar.
 
 ## TODO
 
