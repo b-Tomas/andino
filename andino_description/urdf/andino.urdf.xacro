@@ -107,7 +107,9 @@
   <joint name="imu_joint" type="fixed">
     <parent link="base_link" />
     <child link="imu_link" />
-    <origin xyz="0 0 0" rpy="0 0 0" />
+    <!-- The BNO055 is mounted rotated -90 deg about z: its x axis points to the robot's right
+         and its y axis forward. -->
+    <origin xyz="0 0 0" rpy="0 0 ${-pi/2}" />
   </joint>
 
   <!-- ros2_control -->

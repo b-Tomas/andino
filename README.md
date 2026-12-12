@@ -184,7 +184,7 @@ Changes to the ROS packages:
 - `andino_bringup/launch/camera.launch.py`: `camera_ros` instead of `v4l2_camera`.
 - `andino_bringup/package.xml`: `camera_ros` replaces `v4l2_camera`.
 - `andino_bringup/config/joystick.yaml`: linear scale 0.2 m/s, turbo 0.4 m/s (was 0.5 and 1.0). The 1:90 motors top out around 10-15 rad/s, 0.35-0.5 m/s at the wheel. Angular scales are unchanged since 2 rad/s is within range.
-- `andino_description/urdf`: added the `imu_link` frame and the `imu_sensor` state interfaces to the ros2_control block.
+- `andino_description/urdf`: added the `imu_link` frame and the `imu_sensor` state interfaces to the ros2_control block. `imu_link` is rotated -90° about z from `base_link`: the BNO055 is mounted with its x axis pointing to the robot's right and its y axis forward (checked by hand: yaw counter-clockwise gives z+, nose down gives x-, rolling left gives y-).
 - `andino_control/config/andino_controllers.yaml`: added `imu_sensor_broadcaster` (`ros-jazzy-imu-sensor-broadcaster`), which publishes the IMU on `/imu` (the launch file remaps its `~/imu` topic). The IMU is read every 5 control cycles (`imu_read_divisor` in `hardware.yaml`), and `update_rate` is 30 Hz: at 50 Hz the ~16 ms IMU read plus the ~5 ms motor command round trip overrun the 20 ms period.
 
 Bringup, on the robot:
