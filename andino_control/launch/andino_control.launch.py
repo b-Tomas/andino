@@ -44,6 +44,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 def generate_launch_description():
 
     controller_params_file = os.path.join(get_package_share_directory("andino_control"),'config','andino_controllers.yaml')
+    ekf_params_file = os.path.join(get_package_share_directory("andino_control"),'config','ekf.yaml')
 
     # We need the robot description to be passed to the controller_manager
     # So it can check the ros2_control parameters.
@@ -58,6 +59,8 @@ def generate_launch_description():
             ('/diff_controller/cmd_vel', 'cmd_vel_stamped'),
             ('/diff_controller/cmd_vel_out', 'cmd_vel_out'),
             ('/diff_controller/odom', 'odom'),
+            # The IMU broadcaster publishes on its private topic (~/imu).
+            ('/imu_sensor_broadcaster/imu', 'imu'),
         ],
         output="both",
     )
@@ -74,11 +77,17 @@ def generate_launch_description():
         arguments=["diff_controller", "--controller-manager", "/controller_manager"],
     )
 
-    # Delay start of diff_drive_controller_spawner after `joint_state_broadcaster`
+    imu_sensor_broadcaster_spawner = Node(
+        package="controller_manager",
+        executable="spawner",
+        arguments=["imu_sensor_broadcaster", "--controller-manager", "/controller_manager"],
+    )
+
+    # Delay start of the controller spawners after `joint_state_broadcaster`
     delay_diff_drive_controller_spawner_after_joint_state_broadcaster_spawner = RegisterEventHandler(
         event_handler=OnProcessExit(
             target_action=joint_state_broadcaster_spawner,
-            on_exit=[diff_drive_controller_spawner],
+            on_exit=[diff_drive_controller_spawner, imu_sensor_broadcaster_spawner],
         )
     )
 
@@ -94,11 +103,21 @@ def generate_launch_description():
         arguments=["cmd_vel", "cmd_vel_stamped", "geometry_msgs/TwistStamped", "{header: {stamp: {sec: 0, nanosec: 0}, frame_id: ''}, twist: m}", "--wait-for-start"],
     )
 
+    # Fuses the wheel odometry with the IMU and publishes odom -> base_link.
+    ekf_node = Node(
+        package="robot_localization",
+        executable="ekf_node",
+        name="ekf_filter_node",
+        parameters=[ekf_params_file],
+        output="both",
+    )
+
     nodes = [
         control_node,
         joint_state_broadcaster_spawner,
         delay_diff_drive_controller_spawner_after_joint_state_broadcaster_spawner,
         relay_node,
+        ekf_node,
     ]
 
     return LaunchDescription(nodes)

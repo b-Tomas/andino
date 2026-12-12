@@ -20,6 +20,8 @@ ros-${ROS_DISTRO}-rosbag2-storage-mcap
 
 # andino_control dependencies
 ros-${ROS_DISTRO}-diff-drive-controller
+ros-${ROS_DISTRO}-imu-sensor-broadcaster
+ros-${ROS_DISTRO}-robot-localization
 ros-${ROS_DISTRO}-ros2controlcli
 ros-${ROS_DISTRO}-topic-tools
 

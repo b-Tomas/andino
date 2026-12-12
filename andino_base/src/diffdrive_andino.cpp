@@ -58,6 +58,19 @@ hardware_interface::CallbackReturn DiffDriveAndino::on_init(const hardware_inter
                (kEncTicksPerRevParam + static_cast<std::string>(": ") + info_.hardware_parameters[kEncTicksPerRevParam])
                    .c_str());
 
+  // The IMU read divisor is optional, so fall back to the default when it isn't configured.
+  const auto imu_read_divisor = info_.hardware_parameters.find(kImuReadDivisorParam);
+  if (imu_read_divisor != info_.hardware_parameters.end() && !imu_read_divisor->second.empty()) {
+    config_.imu_read_divisor = std::stoi(imu_read_divisor->second);
+    if (config_.imu_read_divisor < 1) {
+      RCLCPP_FATAL(logger_, "%s must be greater than or equal to 1.", kImuReadDivisorParam.c_str());
+      return hardware_interface::CallbackReturn::ERROR;
+    }
+  }
+  RCLCPP_DEBUG(
+      logger_,
+      (kImuReadDivisorParam + static_cast<std::string>(": ") + std::to_string(config_.imu_read_divisor)).c_str());
+
   for (const hardware_interface::ComponentInfo& joint : info.joints) {
     // DiffDriveAndino has exactly two states and one command interface on each joint
     if (joint.command_interfaces.size() != 1) {
@@ -87,6 +100,16 @@ hardware_interface::CallbackReturn DiffDriveAndino::on_configure(const rclcpp_li
   // Set up communication with the microcontroller.
   serial_mcu_.setup(config_.serial_device, config_.baud_rate, config_.timeout);
 
+  // Check for the IMU once the serial port is open. When it is missing, the IMU interfaces are
+  // still exported but keep their default (identity orientation) values.
+  imu_available_ = serial_mcu_.is_imu_available();
+  imu_data_.orientation[3] = 1.0;
+  if (imu_available_) {
+    RCLCPP_INFO(logger_, "IMU sensor detected.");
+  } else {
+    RCLCPP_WARN(logger_, "No IMU sensor detected. IMU readings will stay at their defaults.");
+  }
+
   RCLCPP_INFO(logger_, "Finished Configuration");
 
   return hardware_interface::CallbackReturn::SUCCESS;
@@ -106,6 +129,28 @@ std::vector<hardware_interface::StateInterface> DiffDriveAndino::export_state_in
       hardware_interface::StateInterface(right_wheel_.name_, hardware_interface::HW_IF_VELOCITY, &right_wheel_.vel_));
   state_interfaces.emplace_back(
       hardware_interface::StateInterface(right_wheel_.name_, hardware_interface::HW_IF_POSITION, &right_wheel_.pos_));
+
+  // IMU sensor interfaces.
+  state_interfaces.emplace_back(
+      hardware_interface::StateInterface(kImuSensorName, "orientation.x", &imu_data_.orientation[0]));
+  state_interfaces.emplace_back(
+      hardware_interface::StateInterface(kImuSensorName, "orientation.y", &imu_data_.orientation[1]));
+  state_interfaces.emplace_back(
+      hardware_interface::StateInterface(kImuSensorName, "orientation.z", &imu_data_.orientation[2]));
+  state_interfaces.emplace_back(
+      hardware_interface::StateInterface(kImuSensorName, "orientation.w", &imu_data_.orientation[3]));
+  state_interfaces.emplace_back(
+      hardware_interface::StateInterface(kImuSensorName, "angular_velocity.x", &imu_data_.angular_velocity[0]));
+  state_interfaces.emplace_back(
+      hardware_interface::StateInterface(kImuSensorName, "angular_velocity.y", &imu_data_.angular_velocity[1]));
+  state_interfaces.emplace_back(
+      hardware_interface::StateInterface(kImuSensorName, "angular_velocity.z", &imu_data_.angular_velocity[2]));
+  state_interfaces.emplace_back(
+      hardware_interface::StateInterface(kImuSensorName, "linear_acceleration.x", &imu_data_.linear_acceleration[0]));
+  state_interfaces.emplace_back(
+      hardware_interface::StateInterface(kImuSensorName, "linear_acceleration.y", &imu_data_.linear_acceleration[1]));
+  state_interfaces.emplace_back(
+      hardware_interface::StateInterface(kImuSensorName, "linear_acceleration.z", &imu_data_.linear_acceleration[2]));
 
   return state_interfaces;
 }
@@ -145,7 +190,16 @@ hardware_interface::return_type DiffDriveAndino::read(const rclcpp::Time& /* tim
     return hardware_interface::return_type::ERROR;
   }
 
-  const SerialMcu::EncodersData encoders = serial_mcu_.read_encoders();
+  // The IMU reply also carries the encoders, so it replaces the encoder read on those cycles.
+  SerialMcu::EncodersData encoders;
+  if (imu_available_ && (read_cycle_ % static_cast<std::uint64_t>(config_.imu_read_divisor) == 0)) {
+    const SerialMcu::EncodersAndImuData encoders_and_imu = serial_mcu_.read_encoders_and_imu();
+    encoders = encoders_and_imu.encoders_data;
+    imu_data_ = encoders_and_imu.imu_data;
+  } else {
+    encoders = serial_mcu_.read_encoders();
+  }
+  ++read_cycle_;
 
   left_wheel_.enc_ = encoders[0];
   right_wheel_.enc_ = encoders[1];

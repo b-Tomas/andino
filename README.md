@@ -47,6 +47,10 @@ Deadband is about 35-60 PWM.
 
 The default gains in `andino_firmware/include/andino/app/constants.h` are now kp 20, kd 18, ki 0, ko 100. The originals were 30/10/0/10.
 
+### IMU
+
+The BNO055 is on the Arduino's I2C bus (A4/A5). The firmware exposes `h` (is the IMU connected) and `i` (encoders + orientation quaternion + angular velocity + linear acceleration). The `i` reply originally had no trailing newline, so the host blocked until the serial timeout on every read; it now ends with `\n`.
+
 ## Software
 
 I decided to run the Andino stack on Ubuntu 24.04 (ROS 2 Jazzy) on the Raspberry Pi 5 that I got. This meant:
@@ -180,6 +184,9 @@ Changes to the ROS packages:
 - `andino_bringup/launch/camera.launch.py`: `camera_ros` instead of `v4l2_camera`.
 - `andino_bringup/package.xml`: `camera_ros` replaces `v4l2_camera`.
 - `andino_bringup/config/joystick.yaml`: linear scale 0.2 m/s, turbo 0.4 m/s (was 0.5 and 1.0). The 1:90 motors top out around 10-15 rad/s, 0.35-0.5 m/s at the wheel. Angular scales are unchanged since 2 rad/s is within range.
+- `andino_description/urdf`: added the `imu_link` frame and the `imu_sensor` state interfaces to the ros2_control block. `imu_link` is rotated -90° about z from `base_link`: the BNO055 is mounted with its x axis pointing to the robot's right and its y axis forward (checked by hand: yaw counter-clockwise gives z+, nose down gives x-, rolling left gives y-).
+- `andino_control/config/andino_controllers.yaml`: added `imu_sensor_broadcaster` (`ros-jazzy-imu-sensor-broadcaster`), which publishes the IMU on `/imu` (the launch file remaps its `~/imu` topic). The IMU is read every 5 control cycles (`imu_read_divisor` in `hardware.yaml`), and `update_rate` is 30 Hz: at 50 Hz the ~16 ms IMU read plus the ~5 ms motor command round trip overrun the 20 ms period.
+- `andino_control/config/ekf.yaml`: `robot_localization` EKF fusing `/odom` (x, y, yaw, vx, vyaw) with the IMU yaw rate. It publishes `/odometry/filtered` and `odom -> base_link`, so `diff_controller` no longer publishes that transform (`enable_odom_tf: false`). `andino_navigation` now uses `/odometry/filtered` as its `odom_topic`.
 
 Bringup, on the robot:
 
@@ -197,16 +204,26 @@ ros2 control list_controllers
 ros2 topic hz /scan
 ros2 topic hz /image_raw
 ros2 topic echo /odom --once
+ros2 topic echo /odometry/filtered --once
 ```
 
 Teleop: `ros2 launch andino_bringup teleop_joystick.launch.py`, then hold LB or RB and move the sticks.
+
+### IMU serial link
+
+The IMU is polled over the same request/reply link as the encoders (`i` command), and `SerialMcu::send_message` blocks until the reply arrives. The full IMU reply is ~80 ASCII bytes, so at 50 Hz it would take most of the 57600 baud link and block the control loop. Planned improvements, in order (not needed for the first `/imu` wiring):
+
+1. Raise the baud rate to 115200 (firmware `kBaudrate`, `hardware.yaml`, and the hardcoded 57600 in `serial_mcu.cpp`).
+2. Decimate the IMU reads: encoders every cycle, IMU every N cycles.
+3. Binary frames instead of ASCII (~30 bytes instead of ~80).
+4. Streaming mode: the Arduino pushes frames at a fixed rate and the Pi reads them asynchronously.
 
 ## Known issues
 
 - Turning the switch on with the DC-DC converter already plugged in sometimes trips the BMS short-circuit protection on the converter's inrush current. The pack output then reads ~2V, and stays off until the load is unplugged. Workaround: turn the switch on first, then plug in the XT60. The connector's contact resistance as it mates seems to precharge the converter's input capacitors. Planned fix: a precharge resistor with a button across the main switch. Hold the button to charge the converter's input capacitors through the resistor, then close the switch. The button mount is already in the custom chassis.
 - The Pi runs from the battery through the DC-DC converter at ~4.9V (`vcgencmd pmic_read_adc EXT5V_V`). Driving with turbo teleop didn't move it more than the idle noise (±30 mV) and `vcgencmd get_throttled` stayed `0x0`. The earlier reboot when the motors started happened with the Pi on a USB supply and the motors on a lab supply, and hasn't happened on the battery.
 - There's no battery voltage monitoring. Don't run the cells below ~3.0-3.2V (9-9.6V pack). The BMS only cuts off at 2.5V per cell.
-- The IMU is read by the firmware and by `andino_base::SerialMcu`, but the hardware interface doesn't export it. So there's no `/imu` topic and no sensor fusion. Localization is wheel odometry plus the lidar.
+- The IMU is exposed through ros2_control (`imu_sensor`), published on `/imu` by `imu_sensor_broadcaster`, and fused with the wheel odometry by a `robot_localization` EKF (`/odometry/filtered`). The EKF fuses only the gyro yaw rate, not the BNO055 absolute orientation. Localization is the fused odometry plus the lidar.
 
 ## TODO
 

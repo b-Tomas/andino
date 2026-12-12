@@ -5,3 +5,5 @@ baud_rate: 57600
 timeout: 1000
 # NOTE(b-Tomas): I got motors with a 1:90 gear ratio, whereas the original design used 1:48
 enc_ticks_per_rev: 4320 # was: 585
+# Read the IMU every N control cycles (50 Hz / N).
+imu_read_divisor: 5

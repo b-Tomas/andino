@@ -29,6 +29,7 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -40,6 +41,7 @@
 #include <rclcpp_lifecycle/node_interfaces/lifecycle_node_interface.hpp>
 #include <rclcpp_lifecycle/state.hpp>
 
+#include "andino_base/mcu.h"
 #include "andino_base/serial_mcu.h"
 #include "andino_base/wheel.h"
 
@@ -76,6 +78,8 @@ class DiffDriveAndino : public hardware_interface::SystemInterface {
   const std::string kBaudRateParam{"baud_rate"};
   const std::string kTimeoutParam{"timeout"};
   const std::string kEncTicksPerRevParam{"enc_ticks_per_rev"};
+  const std::string kImuReadDivisorParam{"imu_read_divisor"};
+  const std::string kImuSensorName{"imu_sensor"};
 
   // Configuration parameters for the DiffDriveAndino class.
   struct Config {
@@ -88,6 +92,8 @@ class DiffDriveAndino : public hardware_interface::SystemInterface {
     std::string serial_device = "/dev/ttyUSB0";
     int baud_rate = 57600;
     int timeout = 1000;
+    // Read the IMU every N control cycles, to avoid saturating the serial link.
+    int imu_read_divisor = 5;
   };
 
   // Configuration parameters.
@@ -98,6 +104,12 @@ class DiffDriveAndino : public hardware_interface::SystemInterface {
   Wheel left_wheel_;
   // Right wheel of the robot.
   Wheel right_wheel_;
+  // Latest IMU reading from the microcontroller.
+  Mcu::ImuData imu_data_{};
+  // Whether the microcontroller reports an IMU sensor.
+  bool imu_available_{false};
+  // Control cycles since the hardware interface was activated.
+  std::uint64_t read_cycle_{0};
   // Logger.
   rclcpp::Logger logger_{rclcpp::get_logger("DiffDriveAndino")};
 };
