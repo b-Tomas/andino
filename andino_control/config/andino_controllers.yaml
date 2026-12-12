@@ -22,7 +22,8 @@ diff_controller:
     wheel_radius: 0.03365 # was: 0.035
     odom_frame_id: odom
     base_frame_id: base_link
-    enable_odom_tf: true
+    # The EKF (robot_localization) publishes odom -> base_link.
+    enable_odom_tf: false
     use_stamped_vel: true
 
     linear.x.has_velocity_limits: false
